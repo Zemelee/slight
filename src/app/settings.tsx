@@ -128,9 +128,18 @@ export default function SettingsScreen(): React.JSX.Element {
         {/* 调试 */}
         <SectionTitle>调试</SectionTitle>
         <Card>
-          <Text style={styles.itemDesc}>
-            不想等下一个真实提醒？点下面的按钮，1 秒后会收到一条来自当前最高优先级提醒的通知，用来验证动作按钮与音量/振动行为。
-          </Text>
+          <View style={styles.actionRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.itemTitle}>调试工具</Text>
+              <Text style={styles.itemDesc}>跳转任意页面、清缓存、查看/重置引导标记</Text>
+            </View>
+            <GhostButton small label="打开" tone="primary" onPress={() => router.push('/debug')} />
+          </View>
+          <View style={styles.dangerRow}>
+            <Text style={styles.itemDesc}>
+              不想等下一个真实提醒？点下面的按钮，1 秒后会收到一条来自当前最高优先级提醒的通知，用来验证动作按钮与音量/振动行为。
+            </Text>
+          </View>
           <View style={styles.chipWrap}>
             <GhostButton
               small

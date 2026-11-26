@@ -10,7 +10,7 @@ import dayjs from 'dayjs'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather'
-import { theme, spacing, radius, MAX_SNOOZE } from '@/lib/theme'
+import { theme, spacing, radius, MAX_SNOOZE, DAY_LABELS } from '@/lib/theme'
 import { Card, GhostButton, SectionTitle } from '@/components/ui/Card'
 import { Chip } from '@/components/ui/Chip'
 import { ProgressRing } from '@/components/ui/ProgressRing'
@@ -58,59 +58,57 @@ export default function TodayScreen(): React.JSX.Element {
     (id) => dismissStreak(state, id) >= 3,
   )
 
-  if (!state.onboarded) {
-    return (
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <View style={styles.intro}>
-          <Text style={styles.appName}>Slight</Text>
-          <Card>
-            <Text style={styles.introLine}>我一天最多打扰你 {state.settings.dailyLimit} 次</Text>
-            <Text style={styles.introLine}>不会催你 —— 看到哪个算哪个</Text>
-            <Text style={styles.introLine}>错过了也不会补账</Text>
-            <GhostButton
-              label="好，开始"
-              tone="primary"
-              onPress={() => ctx.completeOnboarding()}
-            />
-          </Card>
-        </View>
-      </SafeAreaView>
-    )
-  }
-
   const minutesToNext = upcoming ? Math.max(0, Math.round((upcoming.at - Date.now()) / 60_000)) : null
-  const spentRatio = state.settings.dailyLimit > 0 ? answeredToday / state.settings.dailyLimit : 0
+  const remainingCount = Math.max(0, state.settings.dailyLimit - answeredToday)
+  const remainingRatio =
+    state.settings.dailyLimit > 0 ? remainingCount / state.settings.dailyLimit : 0
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {/* 顶部统计：剩余次数 + 下一跳 */}
+        {/* 顶部：日期 + 设置入口 */}
+        <View style={styles.headerRow}>
+          <Text style={styles.headerDate}>
+            {today.format('M月D日')} · 周{DAY_LABELS[today.day()]}
+          </Text>
+          <Pressable
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            hitSlop={12}
+          >
+            <Feather name="settings" size={22} color={theme.textDim} />
+          </Pressable>
+        </View>
+
+        {/* 下一个提醒：主信息 */}
         <View style={styles.heroRow}>
-          <ProgressRing size={76} stroke={7} progress={spentRatio}>
-            <Text style={styles.ringNum}>{Math.max(0, state.settings.dailyLimit - answeredToday)}</Text>
-            <Text style={styles.ringLabel}>次</Text>
-          </ProgressRing>
-          <View style={{ flex: 1 }}>
-            {upcoming ? (
-              <>
-                <Text style={styles.nextTime}>
-                  {minutesToNext !== null && minutesToNext <= 0 ? '马上' : `约 ${minutesToNext} 分钟后`}
-                </Text>
-                <Text style={styles.nextName}>
-                  {upcoming.reminder.icon} {upcoming.reminder.name}
-                </Text>
-                <Text style={styles.nextCopy} numberOfLines={2}>
-                  {upcoming.copy}
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={styles.nextTime}>暂无排程</Text>
-                <Text style={styles.nextName}>所有提醒都不在当前窗口</Text>
-              </>
-            )}
-            <Text style={styles.hint}>今日已回应 {answeredToday} 次 · 上限 {state.settings.dailyLimit} 次</Text>
+          <View style={styles.heroTopRow}>
+            <Text style={upcoming ? styles.nextTime : styles.nextTimeMuted}>
+              {upcoming
+                ? minutesToNext !== null && minutesToNext <= 0
+                  ? '马上就到'
+                  : `约 ${minutesToNext} 分钟后`
+                : '暂无排程'}
+            </Text>
+            <ProgressRing size={46} stroke={5} progress={remainingRatio}>
+              <Text style={styles.ringNumSmall}>{remainingCount}</Text>
+            </ProgressRing>
           </View>
+          {upcoming ? (
+            <>
+              <Text style={styles.nextName}>
+                {upcoming.reminder.icon} {upcoming.reminder.name}
+              </Text>
+              <Text style={styles.nextCopy} numberOfLines={2}>
+                {upcoming.copy}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.nextNameMuted}>所有提醒都不在当前窗口</Text>
+          )}
+          <Text style={styles.hint}>
+            今日还剩 {remainingCount} 次 · 上限 {state.settings.dailyLimit} 次
+          </Text>
         </View>
 
         {/* 自适应条 */}
@@ -239,10 +237,7 @@ export default function TodayScreen(): React.JSX.Element {
   }
 }
 
-function ReminderRow({
-  reminder,
-  onPress,
-}: {
+function ReminderRow({ reminder, onPress,}: {
   reminder: Reminder
   onPress: () => void
 }): React.JSX.Element {
@@ -270,16 +265,32 @@ function triggerText(t: Trigger['type']): string {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
   content: { padding: spacing.lg, gap: spacing.md },
-  intro: { padding: spacing.xl, gap: spacing.xl, maxWidth: 460, width: '100%', alignSelf: 'center' },
-  appName: { fontSize: 44, fontWeight: '200', letterSpacing: 4, color: theme.primary, textAlign: 'center' },
-  introLine: { fontSize: 16, color: theme.text, lineHeight: 26 },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  ringNum: { fontSize: 22, fontWeight: '800', color: theme.text, fontVariant: ['tabular-nums'] },
-  ringLabel: { fontSize: 11, color: theme.textDim },
-  nextTime: { fontSize: 13, color: theme.textDim },
-  nextName: { fontSize: 20, fontWeight: '700', color: theme.text, marginTop: 2 },
-  nextCopy: { fontSize: 14, color: theme.textDim, marginTop: 2 },
-  hint: { fontSize: 12, color: theme.textFaint, marginTop: spacing.sm },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+  },
+  headerDate: { fontSize: 13, fontWeight: '600', color: theme.textDim, letterSpacing: 0.3 },
+  heroRow: { gap: spacing.sm },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  ringNumSmall: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: theme.text,
+    fontVariant: ['tabular-nums'],
+  },
+  nextTime: { fontSize: 15, fontWeight: '700', color: theme.primary, fontVariant: ['tabular-nums'] },
+  nextTimeMuted: { fontSize: 14, color: theme.textDim },
+  nextName: { fontSize: 26, fontWeight: '700', color: theme.text, lineHeight: 34 },
+  nextNameMuted: { fontSize: 16, color: theme.textDim },
+  nextCopy: { fontSize: 15, color: theme.textDim, lineHeight: 22 },
+  hint: { fontSize: 12, color: theme.textFaint },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   link: { color: theme.primary, fontWeight: '700', fontSize: 13 },
   addCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, justifyContent: 'center' },

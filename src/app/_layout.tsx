@@ -1,17 +1,67 @@
 import React from 'react'
-import { Stack } from 'expo-router'
+import { SplashScreen, Stack } from 'expo-router'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { StatusBar } from 'expo-status-bar'
 import { theme } from '@/lib/theme'
-import { SlightProvider } from '@/state/RemindersProvider'
+import { SlightProvider, useReminders } from '@/state/RemindersProvider'
+
+const screenOptions = {
+  headerShown: false,
+  contentStyle: { backgroundColor: theme.bg },
+} as const
+
+/** 读档完成前显示 loading；hydrate 后按 onboarded 决定挂载哪套 Stack */
+function AppShell(): React.JSX.Element {
+  const { state, ready } = useReminders()
+
+  if (!ready) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator color={theme.primary} />
+      </View>
+    )
+  }
+
+  // 数据就绪后再收起系统启动屏，避免白屏闪烁
+  SplashScreen.hideAsync().catch(() => undefined)
+
+  // 注意：Stack 的直接子节点只能是 Screen / Stack.Protected，
+  // 用 Fragment 包一层会被 expo-router 视为非法子节点并丢弃（零声明 -> 崩溃）。
+  // 所以这里挂两套平级 Stack，key 强制重挂载：引导完成后导航状态重置到主界面，
+  // onboarding 也不再可返回；未引导时主界面三屏根本不在导航树里。
+  if (!state.onboarded) {
+    return (
+      <Stack key="onboarding" screenOptions={screenOptions}>
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="debug" />
+      </Stack>
+    )
+  }
+
+  return (
+    <Stack key="main" screenOptions={screenOptions}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="reminders" />
+      <Stack.Screen name="settings" />
+      <Stack.Screen name="debug" />
+    </Stack>
+  )
+}
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    backgroundColor: theme.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})
 
 export default function RootLayout(): React.JSX.Element {
   return (
     <SlightProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: theme.bg },
-        }}
-      />
+      <AppShell />
+      <StatusBar style="auto" />
     </SlightProvider>
   )
 }

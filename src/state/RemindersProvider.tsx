@@ -34,6 +34,14 @@ export interface SlightContextValue {
   logSnooze: (info: { reminderId: string; icon: string; name: string; copy: string }) => void
   logDismiss: (info: { reminderId: string; icon: string; name: string; copy: string }) => void
   completeOnboarding: () => void
+  /** 调试用：直接切换 onboarded（不写盘，由持久化 effect 统一落盘） */
+  setOnboarded: (value: boolean) => void
+  /** 调试用：用外部快照整体替换 reminders/settings/logs */
+  replaceAll: (payload: {
+    reminders: Reminder[]
+    settings: Settings
+    logs: LogEntry[]
+  }) => void
   clearTodayLogs: () => void
   restoreDefaults: () => void
   applyFrequencyChange: (id: string, hoursMinutes: number) => void
@@ -133,6 +141,7 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
       try {
         await configureNotifications()
         const raw = await AsyncStorage.getItem(STORAGE_KEY)
+        // onboarded 以 ONBOARD_KEY 为唯一来源；缺失即视为未完成引导
         const onboarded = (await AsyncStorage.getItem(ONBOARD_KEY)) === '1'
         let reminders: Reminder[]
         let settings: Settings
@@ -156,9 +165,10 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
           )
         }
         if (cancelled) return
+        const loaded: AppState = { ...initialState, reminders, settings, logs, onboarded }
         dispatch({ type: 'hydrate', payload: { reminders, settings, logs } })
-        stateRef.current = { ...initialState, reminders, settings, logs }
-        if (!onboarded) dispatch({ type: 'setOnboarded', payload: false })
+        dispatch({ type: 'setOnboarded', payload: onboarded })
+        stateRef.current = loaded
 
         const perm = await permissionStatus()
         if (cancelled) return
@@ -213,10 +223,13 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
     }
   }, [state])
 
-  // 数据变化 -> 写盘 + 重排通知
+  // 数据变化 -> 写盘（含 onboarded 标记）+ 重排通知
   useEffect(() => {
     if (!hydratedRef.current) return
     void syncSnapshot()
+    AsyncStorage.setItem(ONBOARD_KEY, state.onboarded ? '1' : '0').catch(
+      () => undefined,
+    )
     void rescheduleAll(state, 'state-changed')
   }, [state, syncSnapshot])
 
@@ -234,8 +247,16 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
     logDismiss: (info) => dispatch({ type: 'logDismiss', payload: info }),
     completeOnboarding: () => {
       dispatch({ type: 'setOnboarded', payload: true })
-      AsyncStorage.setItem(ONBOARD_KEY, '1').catch(() => undefined)
       void askPermission()
+    },
+    setOnboarded: (value) => {
+      dispatch({ type: 'setOnboarded', payload: value })
+      stateRef.current = { ...stateRef.current, onboarded: value }
+    },
+    replaceAll: (payload) => {
+      const next: AppState = { ...initialState, ...payload, onboarded: stateRef.current.onboarded }
+      dispatch({ type: 'hydrate', payload })
+      stateRef.current = next
     },
     clearTodayLogs: () => dispatch({ type: 'clearTodayLogs', payload: undefined }),
     restoreDefaults: () => dispatch({ type: 'restoreDefaults', payload: undefined }),

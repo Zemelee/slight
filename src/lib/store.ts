@@ -61,12 +61,12 @@ export type Action =
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'hydrate':
+      // onboarded 由 ONBOARD_KEY 单独决定，hydrate 不覆盖
       return {
         ...state,
         reminders: action.payload.reminders,
         settings: action.payload.settings,
         logs: action.payload.logs,
-        onboarded: true,
       }
 
     case 'setOnboarded':
