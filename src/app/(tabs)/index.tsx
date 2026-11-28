@@ -64,7 +64,7 @@ export default function TodayScreen(): React.JSX.Element {
     state.settings.dailyLimit > 0 ? remainingCount / state.settings.dailyLimit : 0
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.root} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* 顶部：日期 + 设置入口 */}
         <View style={styles.headerRow}>

@@ -55,12 +55,7 @@ function inActiveWindow(r: Reminder, d: dayjs.Dayjs): boolean {
  * - interval：从「生效窗口起点 + k*step」开始，逐日推进；若当前正在窗口内则取下一个 tick。
  * - times：以当天窗口为基准随机 N 个时刻（种子=日期+id，保证当天稳定、不再漂移）。
  */
-function candidatesFor(
-  r: Reminder,
-  settings: Settings,
-  fromMs: number,
-  toMs: number,
-): { at: number }[] {
+function candidatesFor(r: Reminder, fromMs: number, toMs: number): { at: number }[] {
   const out: { at: number }[] = []
   const stepMs = r.trigger.type === 'interval' ? r.trigger.minutes * 60_000 : 0
 
@@ -85,7 +80,7 @@ function candidatesFor(
         const now = Date.now()
         if (inActiveWindow(r, dayjs(now))) {
           const next = winStart + (Math.floor((now - winStart) / stepMs) + 1) * stepMs
-          if (next > now && next < winEnd && next < toMs) out.push({ at: next })
+          if (next > now && next > fromMs && next < winEnd && next < toMs) out.push({ at: next })
         }
       } else {
         // times：窗口跨度（分钟），跨零点按 +24h 处理
@@ -101,7 +96,6 @@ function candidatesFor(
     day = day.add(1, 'day')
   }
 
-  void settings
   return Array.from(new Map(out.map((o) => [o.at, o])).values()).sort((a, b) => a.at - b.at)
 }
 
@@ -121,24 +115,40 @@ export interface Planned {
 }
 
 /**
- * 算出未来若干小时内的候选并合并成最多 MAX_SCHEDULED 条通知。
- * 优先级冲突：同一分钟内 priority 数字小者胜出。
- * 最小间隔：后与已选最后一条间隔不足 minGap 分钟者跳过。
- * 每日上限：自然日维度，已达上限后该日后续候选丢弃。
+ * 汇总 [fromMs, toMs) 内所有提醒的原始候选，并按时间 + 优先级排序。
+ * 已 snooze 的提醒只保留 snooze 时刻，且压掉它之前的常规候选——
+ * 用户点了「等10分钟」就不该在原节拍上再响一次。
  */
-export function planSchedule(
+function rawCandidates(
   state: AppState,
-  nowMs = Date.now(),
-  options?: { lookAheadHours?: number; ignoreDailyLimit?: boolean },
-): Planned[] {
-  const { reminders, settings } = state
-  const until = nowMs + (options?.lookAheadHours ?? WINDOW_HOURS) * 3600_000
-
+  settings: Settings,
+  fromMs: number,
+  toMs: number,
+): Candidate[] {
   const raw: Candidate[] = []
-  for (const reminder of reminders) {
+  const from = dayjs(fromMs)
+
+  for (const reminder of state.reminders) {
     if (!reminder.enabled) continue
-    if (isDismissedToday(state, reminder.id, dayjs(nowMs))) continue
-    for (const c of candidatesFor(reminder, settings, nowMs, until)) {
+    if (isDismissedToday(state, reminder.id, from)) continue
+
+    let snoozeAt: number | undefined
+    const pending = state.snoozedUntil[reminder.id]
+    if (pending !== undefined && pending > fromMs) {
+      // snooze 落在静默段内时顺延到静默结束，避免「等10分钟」变成深夜弹窗
+      snoozeAt = shiftOutOfQuiet(settings, pending)
+      if (snoozeAt < toMs) {
+        raw.push({
+          at: snoozeAt,
+          reminder,
+          copy: pickCopy(reminder.copies, `${reminder.id}|${snoozeAt}`),
+          snooze: true,
+        })
+      }
+    }
+
+    for (const c of candidatesFor(reminder, fromMs, toMs)) {
+      if (snoozeAt !== undefined && c.at < snoozeAt) continue
       if (insideQuiet(settings, c.at)) continue
       raw.push({
         at: c.at,
@@ -149,6 +159,23 @@ export function planSchedule(
   }
 
   raw.sort((a, b) => (a.at === b.at ? a.reminder.priority - b.reminder.priority : a.at - b.at))
+  return raw
+}
+
+/**
+ * 按时间升序选点：
+ * - 每日上限：自然日维度，已达上限后该日后续候选丢弃。
+ * - 最小间隔：与上一条已选间隔不足 minGap 分钟者跳过。
+ * - snooze：用户主动要求的补响，豁免以上频控，保证一定排入。
+ */
+function buildPlan(
+  state: AppState,
+  nowMs: number,
+  untilMs: number,
+  options: { cap: number; ignoreDailyLimit: boolean },
+): Planned[] {
+  const { settings } = state
+  const raw = rawCandidates(state, settings, nowMs, untilMs)
 
   const picked: Planned[] = []
   const perDay: Record<string, number> = {}
@@ -157,69 +184,54 @@ export function planSchedule(
 
   for (const c of raw) {
     const key = dateKey(new Date(c.at))
-    if (
-      !options?.ignoreDailyLimit &&
-      settings.dailyLimit > 0 &&
-      (perDay[key] ?? 0) >= settings.dailyLimit
-    ) {
-      continue
-    }
     const rounded = Math.round(c.at / 60_000)
-    if (minutesPicked.includes(rounded)) continue
-    if (picked.length > 0 && c.at - lastAt < settings.minGap * 60_000) continue
+    if (!c.snooze) {
+      if (
+        !options.ignoreDailyLimit &&
+        settings.dailyLimit > 0 &&
+        (perDay[key] ?? 0) >= settings.dailyLimit
+      ) {
+        continue
+      }
+      if (minutesPicked.includes(rounded)) continue
+      if (picked.length > 0 && c.at - lastAt < settings.minGap * 60_000) continue
+    }
 
     picked.push({ reminder: c.reminder, copy: c.copy, at: c.at })
     minutesPicked.push(rounded)
     perDay[key] = (perDay[key] ?? 0) + 1
     lastAt = c.at
-    if (picked.length >= MAX_SCHEDULED) break
+    if (picked.length >= options.cap) break
   }
 
   return picked
 }
 
 /**
- * 排程一个完整的「未来计划」供 UI 展示最近一跳。
- * 与 planSchedule 使用同一套筛选逻辑，但返回更多条（忽略 MAX_SCHEDULED 截断），只用于展示。
+ * 算出未来若干小时内的候选并合并成最多 MAX_SCHEDULED 条通知。
+ * 优先级冲突：同一分钟内 priority 数字小者胜出（排序时已处理）。
  */
-export function fullPlan(state: AppState, nowMs = Date.now(), hours = 24): Planned[] {
-  const all = planSchedule(state, nowMs, { lookAheadHours: hours, ignoreDailyLimit: false })
-  // planSchedule 最多 3 条，展开更长的视图用
-  const more = expandSchedule(state, nowMs, hours)
-  return more.length > 0 ? more : all
+export function planSchedule(
+  state: AppState,
+  nowMs = Date.now(),
+  options?: { lookAheadHours?: number; ignoreDailyLimit?: boolean },
+): Planned[] {
+  const until = nowMs + (options?.lookAheadHours ?? WINDOW_HOURS) * 3600_000
+  return buildPlan(state, nowMs, until, {
+    cap: MAX_SCHEDULED,
+    ignoreDailyLimit: options?.ignoreDailyLimit ?? false,
+  })
 }
 
-/** 展开未来 24h 的候选（不做最终 1~3 条截断，仅做静默/去重/间隔） */
-function expandSchedule(state: AppState, nowMs: number, hours: number): Planned[] {
-  const { reminders, settings } = state
-  const until = nowMs + hours * 3600_000
-  const raw: Candidate[] = []
-  for (const reminder of reminders) {
-    if (!reminder.enabled) continue
-    if (isDismissedToday(state, reminder.id, dayjs(nowMs))) continue
-    for (const c of candidatesFor(reminder, settings, nowMs, until)) {
-      if (insideQuiet(settings, c.at)) continue
-      raw.push({ at: c.at, reminder, copy: pickCopy(reminder.copies, `${reminder.id}|${c.at}`) })
-    }
-  }
-  raw.sort((a, b) => (a.at === b.at ? a.reminder.priority - b.reminder.priority : a.at - b.at))
-
-  const picked: Planned[] = []
-  const perDay: Record<string, number> = {}
-  const minutesPicked: number[] = []
-  let lastAt = -Infinity
-  for (const c of raw) {
-    const key = dateKey(new Date(c.at))
-    if (settings.dailyLimit > 0 && (perDay[key] ?? 0) >= settings.dailyLimit) continue
-    const rounded = Math.round(c.at / 60_000)
-    if (minutesPicked.includes(rounded)) continue
-    if (picked.length > 0 && c.at - lastAt < settings.minGap * 60_000) continue
-    picked.push({ reminder: c.reminder, copy: c.copy, at: c.at })
-    minutesPicked.push(rounded)
-    perDay[key] = (perDay[key] ?? 0) + 1
-    lastAt = c.at
-  }
-  return picked
+/**
+ * 展开未来 hours 小时的全部候选（不做 MAX_SCHEDULED 截断），
+ * 与 planSchedule 共用同一套筛选规则，只用于 UI 时间线展示。
+ */
+export function fullPlan(state: AppState, nowMs = Date.now(), hours = 24): Planned[] {
+  return buildPlan(state, nowMs, nowMs + hours * 3600_000, {
+    cap: Infinity,
+    ignoreDailyLimit: false,
+  })
 }
 
 /** 最近一跳 */
@@ -230,8 +242,9 @@ export function nextTask(schedule: Planned[], nowMs = Date.now()): Planned | nul
   return future[0]
 }
 
-/** snooze 到静默段内时顺延到该提醒窗口的下一个有效起点 */
+/** snooze 到静默段内时顺延到静默结束时刻 */
 export function shiftOutOfQuiet(settings: Settings, atMs: number): number {
+  if (!settings.quietEnabled) return atMs
   const d = dayjs(atMs)
   const { start, end } = quietWindow(settings)
   const min = d.hour() * 60 + d.minute()

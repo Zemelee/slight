@@ -72,4 +72,6 @@ export interface Candidate {
   at: number
   reminder: Reminder
   copy: string
+  /** 用户主动 snooze 的补响：排程时豁免每日上限与最小间隔 */
+  snooze?: boolean
 }

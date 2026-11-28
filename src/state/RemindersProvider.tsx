@@ -9,6 +9,7 @@ import React, {
 } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Platform } from 'react-native'
+import dayjs from 'dayjs'
 import * as Notifications from 'expo-notifications'
 import type { AppState, LogEntry, Reminder, Settings } from '@/lib/types'
 import { DEFAULT_SETTINGS, defaultReminders } from '@/lib/defaults'
@@ -16,7 +17,6 @@ import { initialState, reducer, STORAGE_KEY, ONBOARD_KEY } from '@/lib/store'
 import {
   configureNotifications,
   rescheduleAll,
-  scheduleSnooze,
   firePreviewNow,
   permissionStatus,
 } from '@/lib/notifications'
@@ -92,7 +92,8 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
       copy: data.copy ?? '',
     }
     const actionId = response.actionIdentifier
-    const todayKey = new Date().toISOString().slice(0, 10)
+    // 与 store 的 dateKey 一致：本地时区（toISOString 是 UTC，凌晨会错一天）
+    const todayKey = dayjs().format('YYYY-MM-DD')
 
     if (actionId === 'SLIGHT_OK' || actionId === Notifications.DEFAULT_ACTION_IDENTIFIER) {
       dispatch({ type: 'logOk', payload: info })
@@ -117,12 +118,9 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
       const pool = (reminder?.copies ?? []).filter((c) => c !== data.copy)
       const source = pool.length > 0 ? pool : (reminder?.copies ?? [])
       const text = source[Math.floor(Math.random() * source.length)] ?? ''
+      // 只落账 snoozedUntil；排程由 state 变化触发的 rescheduleAll 统一完成，
+      // 避免「直排 + cancelAll 重排」互相覆盖导致 snooze 被取消
       dispatch({ type: 'logSnooze', payload: { ...info, copy: text, until } })
-      try {
-        await scheduleSnooze(info, until, text)
-      } catch (error) {
-        console.warn('[slight] snooze schedule failed', error)
-      }
     }
   }, [])
 
@@ -173,21 +171,6 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
         const perm = await permissionStatus()
         if (cancelled) return
         setPermission({ ...perm, checking: false })
-
-        // 冷启动：把用户上次对通知的响应落账（web 无原生模块，跳过）
-        if (Platform.OS !== 'web') {
-          try {
-            const response = await Notifications.getLastNotificationResponseAsync()
-            if (response) {
-              await Notifications.clearLastNotificationResponseAsync().catch(
-                () => undefined,
-              )
-              await handleResponse(response)
-            }
-          } catch (error) {
-            console.warn('[slight] cold-start response failed', error)
-          }
-        }
       } catch (error) {
         console.warn('[slight] init failed', error)
       } finally {
@@ -201,6 +184,22 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
             console.warn('[slight] initial reschedule failed', error)
           }
         }
+      }
+
+      // 冷启动：把用户上次对通知的响应落账。
+      // 放在初始排程之后，这样这里的 dispatch 触发的 state effect 会再重排一次，
+      // 把「等10分钟」等动作一并排进系统；web 无原生模块，跳过。
+      if (cancelled || Platform.OS === 'web') return
+      try {
+        const response = await Notifications.getLastNotificationResponseAsync()
+        if (response) {
+          await Notifications.clearLastNotificationResponseAsync().catch(
+            () => undefined,
+          )
+          await handleResponse(response)
+        }
+      } catch (error) {
+        console.warn('[slight] cold-start response failed', error)
       }
     })()
     return () => {

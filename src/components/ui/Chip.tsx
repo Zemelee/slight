@@ -23,13 +23,16 @@ export function Chip({
         ? theme.warn
         : theme.primary
     : theme.primarySoft
-  const fg = active
-    ? theme.white
-    : tone === 'danger'
-      ? theme.danger
-      : tone === 'warn'
-        ? '#8A6A1F'
-        : theme.primary
+  let fg
+  if (active) {
+    fg = theme.white
+  } else if (tone === 'danger') {
+    fg = theme.danger
+  } else if (tone === 'warn') {
+    fg = '#8A6A1F'
+  } else {
+    fg = theme.primary
+  }
 
   const body = (
     <View style={[styles.chip, small && styles.chipSmall, { backgroundColor: bg }]}>

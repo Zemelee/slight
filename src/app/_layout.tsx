@@ -40,7 +40,7 @@ function AppShell(): React.JSX.Element {
 
   return (
     <Stack key="main" screenOptions={screenOptions}>
-      <Stack.Screen name="index" />
+      <Stack.Screen name="(tabs)" />
       <Stack.Screen name="reminders" />
       <Stack.Screen name="settings" />
       <Stack.Screen name="debug" />

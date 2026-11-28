@@ -127,6 +127,9 @@ export function reducer(state: AppState, action: Action): AppState {
       const prev = state.dismissStreaks[action.payload.reminderId]
       const yesterday = dayjs(at).subtract(1, 'day').format('YYYY-MM-DD')
       const count = prev && (prev.date === todayKey || prev.date === yesterday) ? prev.count + 1 : 1
+      // 「今天不用」之后不该再有 snooze 补响
+      const snoozedUntil = { ...state.snoozedUntil }
+      delete snoozedUntil[action.payload.reminderId]
       return {
         ...appendLog(state, action.payload, 'dismiss'),
         dismissedToday: { ...state.dismissedToday, [action.payload.reminderId]: todayKey },
@@ -134,6 +137,7 @@ export function reducer(state: AppState, action: Action): AppState {
           ...state.dismissStreaks,
           [action.payload.reminderId]: { date: todayKey, count },
         },
+        snoozedUntil,
       }
     }
 
