@@ -1,5 +1,6 @@
 import React from 'react'
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import { StyleSheet, type ViewStyle } from 'react-native'
+import { Button, Surface, Text } from 'react-native-paper'
 import { theme, radius, spacing } from '@/lib/theme'
 
 export function Card({
@@ -9,11 +10,19 @@ export function Card({
   children: React.ReactNode
   style?: ViewStyle | ViewStyle[]
 }): React.JSX.Element {
-  return <View style={[styles.card, style]}>{children}</View>
+  return (
+    <Surface elevation={0} style={[styles.card, style]}>
+      {children}
+    </Surface>
+  )
 }
 
 export function SectionTitle({ children }: { children: string }): React.JSX.Element {
-  return <Text style={styles.sectionTitle}>{children}</Text>
+  return (
+    <Text variant="labelLarge" style={styles.sectionTitle}>
+      {children}
+    </Text>
+  )
 }
 
 export function GhostButton({
@@ -21,35 +30,32 @@ export function GhostButton({
   onPress,
   tone = 'neutral',
   small = false,
+  disabled = false,
 }: {
   label: string
   onPress: () => void
   tone?: 'neutral' | 'primary' | 'danger' | 'accent'
   small?: boolean
+  disabled?: boolean
 }): React.JSX.Element {
-  const bg =
-    tone === 'primary'
-      ? theme.primary
-      : tone === 'danger'
-        ? theme.danger
-        : tone === 'accent'
-          ? theme.accentTrailed
-          : theme.border
-  const fg = tone === 'primary' || tone === 'danger' ? theme.white : theme.text
+  const mode =
+    tone === 'neutral' ? 'outlined' : tone === 'accent' ? 'contained-tonal' : 'contained'
+  const buttonColor = tone === 'danger' ? theme.danger : undefined
+  const textColor = tone === 'primary' || tone === 'danger' ? theme.white : theme.text
+
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Button
+      mode={mode}
+      compact={small}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        small && styles.buttonSmall,
-        { backgroundColor: bg, opacity: pressed ? 0.85 : 1 },
-      ]}
+      buttonColor={buttonColor}
+      textColor={textColor}
+      style={[styles.button, tone === 'neutral' && styles.buttonOutlined]}
+      labelStyle={[styles.buttonLabel, small && styles.buttonLabelSmall]}
     >
-      <Text style={[styles.buttonLabel, small && styles.buttonLabelSmall, { color: fg }]}>
-        {label}
-      </Text>
-    </Pressable>
+      {label}
+    </Button>
   )
 }
 
@@ -69,16 +75,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   button: {
-    minHeight: 46,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  buttonSmall: {
-    minHeight: 34,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.sm,
+  buttonOutlined: {
+    borderColor: theme.border,
   },
   buttonLabel: {
     fontSize: 15,

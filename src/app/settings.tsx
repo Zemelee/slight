@@ -1,16 +1,9 @@
-import React, { useMemo } from 'react'
-import {
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import React, { useMemo, useState } from 'react'
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import Feather from '@expo/vector-icons/Feather'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Appbar, Button, Dialog, Portal, Snackbar } from 'react-native-paper'
+import Constants from 'expo-constants'
 import { theme, spacing } from '@/lib/theme'
 import { Card, GhostButton, SectionTitle } from '@/components/ui/Card'
 import { Chip } from '@/components/ui/Chip'
@@ -21,39 +14,65 @@ import { useReminders } from '@/state/RemindersProvider'
 const LIMIT_OPTIONS = [2, 3, 4, 5, 8, 10, 12]
 const GAP_OPTIONS = [5, 10, 15, 20, 30, 45]
 
+type ConfirmKind = 'logs' | 'defaults'
+
+const CONFIRM_COPY: Record<ConfirmKind, { title: string; body: string; action: string }> = {
+  logs: {
+    title: '清空今日记录',
+    body: '会删除今天的日志与「今天不用」标记，不影响排程。',
+    action: '清空',
+  },
+  defaults: {
+    title: '恢复默认',
+    body: '将重置提醒列表、频率和全部设置。此操作不可撤销。',
+    action: '恢复',
+  },
+}
+
 export default function SettingsScreen(): React.JSX.Element {
   const router = useRouter()
+  const insets = useSafeAreaInsets()
   const ctx = useReminders()
   const { state } = ctx
   const settings = state.settings
   const { permission } = ctx
 
+  const [confirm, setConfirm] = useState<ConfirmKind | null>(null)
+  const [snack, setSnack] = useState('')
+
   const permText = useMemo(() => {
     if (permission.checking) return '检查中…'
+    if (permission.status === 'unavailable') return '当前平台不支持通知'
     if (permission.granted) return '已允许'
     return permission.canAskAgain === false ? '已拒绝 · 请到系统设置开启' : '未授权'
   }, [permission])
 
-  return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8}>
-          <Feather name="chevron-left" size={22} color={theme.text} />
-        </Pressable>
-        <Text style={styles.title}>设置</Text>
-        <View style={{ width: 22 }} />
-      </View>
+  const version = Constants.expoConfig?.version ?? '1.0.0'
 
-      <ScrollView contentContainerStyle={styles.content}>
+  function runConfirm(kind: ConfirmKind) {
+    if (kind === 'logs') ctx.clearTodayLogs()
+    else ctx.restoreDefaults()
+    setConfirm(null)
+    setSnack(kind === 'logs' ? '已清空今日记录' : '已恢复默认设置')
+  }
+
+  return (
+    <View style={styles.root}>
+      <Appbar.Header mode="small" style={styles.appbar}>
+        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.Content title="设置" titleStyle={styles.appbarTitle} />
+      </Appbar.Header>
+
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}>
         {/* 通知权限 */}
         <SectionTitle>通知</SectionTitle>
         <Card>
           <View style={styles.rowBetween}>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.itemTitle}>通知权限</Text>
               <Text style={styles.itemDesc}>{permText}</Text>
             </View>
-            {!permission.granted && (
+            {!permission.granted && permission.status !== 'unavailable' && (
               <GhostButton small label="去授权" tone="primary" onPress={() => void ctx.askPermission()} />
             )}
           </View>
@@ -113,7 +132,6 @@ export default function SettingsScreen(): React.JSX.Element {
               value={settings.quietStart}
               onChange={(hms) => ctx.setSettings({ quietStart: hms })}
             />
-            <Text style={styles.dash}>—</Text>
             <TimePickerField
               label="结束"
               value={settings.quietEnd}
@@ -146,7 +164,7 @@ export default function SettingsScreen(): React.JSX.Element {
               label="立刻模拟一条通知"
               tone="primary"
               onPress={() => {
-                void ctx.simulateNow().then((text) => Alert.alert('模拟通知', text))
+                void ctx.simulateNow().then(setSnack)
               }}
             />
           </View>
@@ -156,51 +174,56 @@ export default function SettingsScreen(): React.JSX.Element {
         <Card>
           <View style={styles.actionRow}>
             <Text style={styles.itemTitle}>清空今日记录</Text>
-            <GhostButton
-              small
-              label="清空"
-              tone="neutral"
-              onPress={() =>
-                Alert.alert('清空今日记录', '会删除今天的日志与「今天不用」标记，不影响排程。', [
-                  { text: '取消', style: 'cancel' },
-                  { text: '清空', style: 'destructive', onPress: () => ctx.clearTodayLogs() },
-                ])
-              }
-            />
+            <GhostButton small label="清空" tone="neutral" onPress={() => setConfirm('logs')} />
           </View>
           <View style={styles.actionRow}>
             <Text style={styles.itemTitle}>恢复默认提醒与设置</Text>
-            <GhostButton
-              small
-              label="恢复"
-              tone="accent"
-              onPress={() =>
-                Alert.alert('恢复默认', '将重置提醒列表、频率和全部设置。此操作不可撤销。', [
-                  { text: '取消', style: 'cancel' },
-                  { text: '恢复', style: 'destructive', onPress: () => ctx.restoreDefaults() },
-                ])
-              }
-            />
+            <GhostButton small label="恢复" tone="accent" onPress={() => setConfirm('defaults')} />
           </View>
-          <Text style={styles.hint}>{Platform.OS === 'ios' ? 'iOS' : 'Android'} · Slight v0.1</Text>
+          <Text style={styles.hint}>
+            {Platform.OS === 'ios' ? 'iOS' : 'Android'} · Slight v{version}
+          </Text>
         </Card>
-
-        <View style={{ height: spacing.xl }} />
       </ScrollView>
-    </SafeAreaView>
+
+      <Portal>
+        <Dialog visible={confirm !== null} onDismiss={() => setConfirm(null)}>
+          <Dialog.Title>{confirm ? CONFIRM_COPY[confirm].title : ''}</Dialog.Title>
+          <Dialog.Content>
+            <Text style={styles.itemDesc}>{confirm ? CONFIRM_COPY[confirm].body : ''}</Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button textColor={theme.textDim} onPress={() => setConfirm(null)}>
+              取消
+            </Button>
+            <Button
+              textColor={theme.danger}
+              onPress={() => {
+                if (confirm) runConfirm(confirm)
+              }}
+            >
+              {confirm ? CONFIRM_COPY[confirm].action : '确定'}
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+
+      <Snackbar
+        visible={!!snack}
+        onDismiss={() => setSnack('')}
+        duration={3000}
+        style={{ margin: spacing.lg }}
+      >
+        {snack}
+      </Snackbar>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  title: { fontSize: 17, fontWeight: '700', color: theme.text },
+  appbar: { backgroundColor: theme.bg },
+  appbarTitle: { fontSize: 17, fontWeight: '700', color: theme.text },
   content: { padding: spacing.lg, gap: spacing.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   itemTitle: { fontSize: 15, fontWeight: '600', color: theme.text },
@@ -209,6 +232,11 @@ const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   dangerRow: { marginTop: spacing.md },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm },
-  dash: { color: theme.textDim },
-  actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: spacing.sm },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: spacing.sm,
+    gap: spacing.sm,
+  },
 })

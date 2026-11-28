@@ -1,8 +1,9 @@
 import React from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Button } from 'react-native-paper'
 import { theme, spacing, radius } from '@/lib/theme'
-import { Card, GhostButton } from '@/components/ui/Card'
+import { Card } from '@/components/ui/Card'
 import { useReminders } from '@/state/RemindersProvider'
 
 export default function OnboardingScreen(): React.JSX.Element {
@@ -55,7 +56,15 @@ export default function OnboardingScreen(): React.JSX.Element {
       </Card>
 
       <View style={styles.ctaRow}>
-        <GhostButton label="好，开始" tone="primary" onPress={() => ctx.completeOnboarding()} />
+        <Button
+          mode="contained"
+          onPress={() => ctx.completeOnboarding()}
+          style={{ borderRadius: radius.md }}
+          contentStyle={styles.ctaContent}
+          labelStyle={styles.ctaLabel}
+        >
+          好，开始
+        </Button>
       </View>
 
       <Text style={styles.foot}>随时可在「设置」里改回默认。</Text>
@@ -83,5 +92,7 @@ const styles = StyleSheet.create({
   infoTitle: { fontSize: 16, fontWeight: '700', color: theme.text },
   infoDesc: { marginTop: 3, fontSize: 13, color: theme.textDim, lineHeight: 20 },
   ctaRow: { marginTop: spacing.lg },
+  ctaContent: { height: 52 },
+  ctaLabel: { fontSize: 16, fontWeight: '700' },
   foot: { textAlign: 'center', fontSize: 12, color: theme.textFaint },
 })

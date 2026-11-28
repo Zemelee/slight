@@ -1,18 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import {
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import Feather from '@expo/vector-icons/Feather'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Appbar, TextInput } from 'react-native-paper'
 import * as Notifications from 'expo-notifications'
 import { theme, spacing } from '@/lib/theme'
 import { Card, GhostButton, SectionTitle } from '@/components/ui/Card'
@@ -34,6 +25,7 @@ const ROUTES: { path: string; label: string }[] = [
 
 export default function DebugScreen(): React.JSX.Element {
   const ctx = useReminders()
+  const insets = useSafeAreaInsets()
   const { state, ready } = ctx
 
   const [path, setPath] = useState('')
@@ -118,29 +110,30 @@ export default function DebugScreen(): React.JSX.Element {
   )
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8}>
-          <Feather name="chevron-left" size={22} color={theme.text} />
-        </Pressable>
-        <Text style={styles.title}>调试</Text>
-        <View style={{ width: 22 }} />
-      </View>
+    <View style={styles.root}>
+      <Appbar.Header mode="small" style={styles.appbar}>
+        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.Content title="调试" titleStyle={styles.appbarTitle} />
+      </Appbar.Header>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}>
         {/* 导航 */}
         <SectionTitle>跳转任意页面</SectionTitle>
         <Card>
           {navButtons}
           <View style={styles.customRow}>
             <TextInput
+              mode="outlined"
+              dense
               style={styles.input}
               value={path}
               onChangeText={setPath}
               placeholder="/ 路径，例如 /reminders"
-              placeholderTextColor={theme.textFaint}
               autoCapitalize="none"
               autoCorrect={false}
+              outlineColor={theme.border}
+              activeOutlineColor={theme.primary}
+              textColor={theme.text}
             />
             <GhostButton
               small
@@ -321,20 +314,14 @@ export default function DebugScreen(): React.JSX.Element {
 
         <View style={{ height: spacing.xl }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  title: { fontSize: 17, fontWeight: '700', color: theme.text },
+  appbar: { backgroundColor: theme.bg },
+  appbarTitle: { fontSize: 17, fontWeight: '700', color: theme.text },
   content: { padding: spacing.lg, gap: spacing.md },
   rowBetween: {
     flexDirection: 'row',
@@ -348,17 +335,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, color: theme.textFaint, marginTop: spacing.sm },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   customRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm, alignItems: 'center' },
-  input: {
-    flex: 1,
-    minHeight: 38,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
-    borderRadius: 12,
-    paddingHorizontal: spacing.md,
-    backgroundColor: theme.card,
-    color: theme.text,
-    fontSize: 14,
-  },
+  input: { flex: 1, backgroundColor: theme.card },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',

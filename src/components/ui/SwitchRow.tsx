@@ -1,8 +1,9 @@
 import React from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { theme, radius, spacing } from '@/lib/theme'
+import { StyleSheet } from 'react-native'
+import { List, Switch } from 'react-native-paper'
+import { theme, spacing } from '@/lib/theme'
 
-/** 带开关的一行设置（value 文案在行尾） */
+/** 带开关的一行设置（基于 Paper List.Item + Switch） */
 export function SwitchRow({
   title,
   value,
@@ -15,52 +16,20 @@ export function SwitchRow({
   onToggle: (next: boolean) => void
 }): React.JSX.Element {
   return (
-    <View style={styles.row}>
-      <View style={styles.texts}>
-        <Text style={styles.title}>{title}</Text>
-        {description ? <Text style={styles.desc}>{description}</Text> : null}
-      </View>
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityState={{ checked: value }}
-        onPress={() => onToggle(!value)}
-        style={[styles.track, value && styles.trackOn]}
-      >
-        <View style={[styles.thumb, value && styles.thumbOn]} />
-      </Pressable>
-    </View>
+    <List.Item
+      title={title}
+      description={description}
+      descriptionNumberOfLines={3}
+      titleStyle={styles.title}
+      descriptionStyle={styles.desc}
+      style={styles.row}
+      right={() => <Switch value={value} onValueChange={onToggle} color={theme.primary} />}
+    />
   )
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-    gap: spacing.md,
-  },
-  texts: { flex: 1 },
+  row: { paddingHorizontal: 0, paddingVertical: spacing.xs },
   title: { fontSize: 15, fontWeight: '600', color: theme.text },
-  desc: { marginTop: 2, fontSize: 13, color: theme.textDim },
-  track: {
-    width: 48,
-    height: 28,
-    borderRadius: radius.full,
-    backgroundColor: theme.border,
-    padding: 3,
-    justifyContent: 'center',
-  },
-  trackOn: { backgroundColor: theme.primary },
-  thumb: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: theme.white,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
-  },
-  thumbOn: { alignSelf: 'flex-end' },
+  desc: { fontSize: 13, color: theme.textDim },
 })

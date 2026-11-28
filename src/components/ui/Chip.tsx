@@ -1,8 +1,9 @@
 import React from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { theme, radius, spacing } from '@/lib/theme'
+import { StyleSheet } from 'react-native'
+import { Chip as PaperChip } from 'react-native-paper'
+import { theme, radius } from '@/lib/theme'
 
-/** 小标签：活动/默认/静默、优先级 */
+/** 小标签：活动/默认/静默、优先级；基于 Paper Chip */
 export function Chip({
   label,
   active = false,
@@ -34,37 +35,23 @@ export function Chip({
     fg = theme.primary
   }
 
-  const body = (
-    <View style={[styles.chip, small && styles.chipSmall, { backgroundColor: bg }]}>
-      <Text style={[styles.label, small && styles.labelSmall, { color: fg }]}>{label}</Text>
-    </View>
+  return (
+    <PaperChip
+      compact={small}
+      selected={active}
+      showSelectedCheck={false}
+      mode="flat"
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: bg }]}
+      textStyle={{ color: fg, fontSize: small ? 12 : 13, fontWeight: '600' }}
+    >
+      {label}
+    </PaperChip>
   )
-  if (onPress) {
-    return (
-      <Pressable accessibilityRole="button" onPress={onPress}>
-        {body}
-      </Pressable>
-    )
-  }
-  return body
 }
 
 const styles = StyleSheet.create({
   chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
     borderRadius: radius.full,
-    alignSelf: 'flex-start',
-  },
-  chipSmall: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 4,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  labelSmall: {
-    fontSize: 12,
   },
 })

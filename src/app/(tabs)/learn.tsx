@@ -1,14 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Appbar, TextInput } from 'react-native-paper'
 import { theme, spacing, radius } from '@/lib/theme'
 import { Card, GhostButton } from '@/components/ui/Card'
 
@@ -88,12 +80,13 @@ export default function LearnScreen(): React.JSX.Element {
   const clock = `${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}`
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <View style={styles.root}>
+      <Appbar.Header mode="small" style={styles.appbar}>
+        <Appbar.Content title="RN 学习笔记" titleStyle={styles.appbarTitle} />
+      </Appbar.Header>
+
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text style={styles.title}>RN 学习笔记</Text>
-          <Text style={styles.subtitle}>7 个小例子，从 useState 到网络请求，边点边看。</Text>
-        </View>
+        <Text style={styles.subtitle}>7 个小例子，从 useState 到网络请求，边点边看。</Text>
 
         {/* 07 */}
         <LessonCard no="07" title="Hook 之 useState 状态管理" hint="state 是组件自己的数据，set 之后界面自动重绘。">
@@ -155,12 +148,17 @@ export default function LearnScreen(): React.JSX.Element {
         {/* 12 */}
         <LessonCard no="12" title="用 useEffect 依赖项实现搜索" hint="依赖项是 [query]：每敲一个字重设定时器，停手 300ms 后才过滤（防抖）。">
           <TextInput
+            mode="outlined"
+            dense
             value={query}
             onChangeText={setQuery}
             editable={courses.length > 0}
             placeholder={courses.length > 0 ? '搜索课程标题或内容' : '先在上一步请求数据'}
-            placeholderTextColor={theme.textFaint}
             style={styles.searchInput}
+            outlineColor={theme.border}
+            activeOutlineColor={theme.primary}
+            textColor={theme.text}
+            left={<TextInput.Icon icon="magnify" />}
           />
           {courses.length === 0 ? (
             <Text style={styles.hint}>还没有数据，先点第 9 步的「发起请求」。</Text>
@@ -193,7 +191,7 @@ export default function LearnScreen(): React.JSX.Element {
 
         <View style={{ height: spacing.xl }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   )
 }
 
@@ -227,7 +225,7 @@ function LessonCard({
 function LoadingHint({ text = '加载中…' }: { text?: string }): React.JSX.Element {
   return (
     <View style={styles.loadingBox}>
-      <ActivityIndicator color={theme.primary} />
+      <ActivityIndicator animating color={theme.primary} size={18} />
       <Text style={styles.loadingText}>{text}</Text>
     </View>
   )
@@ -239,9 +237,9 @@ function two(n: number): string {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
+  appbar: { backgroundColor: theme.bg },
+  appbarTitle: { fontSize: 17, fontWeight: '700', color: theme.text },
   content: { padding: spacing.lg, gap: spacing.md },
-  header: { gap: 4, paddingVertical: spacing.xs },
-  title: { fontSize: 24, fontWeight: '800', color: theme.text },
   subtitle: { fontSize: 13, color: theme.textDim, lineHeight: 19 },
   lessonCard: { gap: spacing.md },
   lessonHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
@@ -307,16 +305,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     letterSpacing: 1,
   },
-  searchInput: {
-    minHeight: 44,
-    borderRadius: radius.md,
-    backgroundColor: theme.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
-    paddingHorizontal: spacing.md,
-    color: theme.text,
-    fontSize: 15,
-  },
+  searchInput: { backgroundColor: theme.card },
   resultRow: { gap: 1 },
   resultTitle: { fontSize: 14, fontWeight: '600', color: theme.text },
   resultBody: { fontSize: 12, color: theme.textDim },

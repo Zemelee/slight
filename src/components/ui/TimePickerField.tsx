@@ -1,55 +1,78 @@
 import React, { useCallback, useMemo, useState } from 'react'
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Modal, Pressable, StyleSheet, View } from 'react-native'
 import { Picker } from '@react-native-picker/picker'
+import { Button, Text, TextInput } from 'react-native-paper'
 import { theme, radius, spacing } from '@/lib/theme'
 
 /**
- * 时间选择器（HH:mm）。
- * iOS：底部抽屉 + 两个 Picker 列（时、分）。
- * Android：同构（Picker 在 modal 里也可用）。
+ * 时间选择器（HH:mm），基于 Paper TextInput + 底部弹层。
+ * 点开时先改草稿，点「确定」才写回；「取消」不生效。
  */
 export function TimePickerField({
   label,
   value,
   onChange,
+  style,
 }: {
   label: string
   value: string
   onChange: (hms: string) => void
+  style?: object
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const parts = value.split(':')
   const hour = Number(parts[0] ?? 9)
   const minute = Number(parts[1] ?? 0)
+  const [draft, setDraft] = useState({ hour, minute })
 
   const hours = useMemo(() => Array.from({ length: 24 }, (_, i) => i), [])
   const minutes = useMemo(() => Array.from({ length: 60 }, (_, i) => i), [])
 
-  const confirm = useCallback(
-    (h: number, m: number) => {
-      onChange(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
-      setOpen(false)
-    },
-    [onChange],
-  )
+  const openPicker = useCallback(() => {
+    setDraft({ hour, minute })
+    setOpen(true)
+  }, [hour, minute])
+
+  const confirm = useCallback(() => {
+    onChange(
+      `${String(draft.hour).padStart(2, '0')}:${String(draft.minute).padStart(2, '0')}`,
+    )
+    setOpen(false)
+  }, [draft, onChange])
 
   return (
-    <>
-      <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.field}>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.value}>{value}</Text>
+    <View style={[styles.wrap, style]}>
+      <Pressable accessibilityLabel={`选择${label}时间`} onPress={openPicker}>
+        <View pointerEvents="none">
+          <TextInput
+            mode="outlined"
+            label={label}
+            value={value}
+            editable={false}
+            style={styles.input}
+            outlineColor={theme.border}
+            activeOutlineColor={theme.primary}
+            textColor={theme.text}
+            right={<TextInput.Icon icon="clock-outline" color={theme.primary} />}
+          />
+        </View>
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
           <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>选择{label}</Text>
+            <Text variant="titleMedium" style={styles.sheetTitle}>
+              选择{label}
+            </Text>
             <View style={styles.pickersRow}>
               <View style={styles.pickerCol}>
-                <Text style={styles.unit}>时</Text>
+                <Text variant="labelMedium" style={styles.unit}>
+                  时
+                </Text>
                 <Picker
-                  selectedValue={hour}
-                  onValueChange={(v) => confirm(Number(v), minute)}
+                  selectedValue={draft.hour}
+                  onValueChange={(v) => setDraft((d) => ({ ...d, hour: Number(v) }))}
+                  style={styles.picker}
                   itemStyle={{ color: theme.text }}
                 >
                   {hours.map((h) => (
@@ -58,10 +81,13 @@ export function TimePickerField({
                 </Picker>
               </View>
               <View style={styles.pickerCol}>
-                <Text style={styles.unit}>分</Text>
+                <Text variant="labelMedium" style={styles.unit}>
+                  分
+                </Text>
                 <Picker
-                  selectedValue={minute}
-                  onValueChange={(v) => confirm(hour, Number(v))}
+                  selectedValue={draft.minute}
+                  onValueChange={(v) => setDraft((d) => ({ ...d, minute: Number(v) }))}
+                  style={styles.picker}
                   itemStyle={{ color: theme.text }}
                 >
                   {minutes.map((m) => (
@@ -70,26 +96,24 @@ export function TimePickerField({
                 </Picker>
               </View>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={styles.doneBtn}>
-              <Text style={styles.doneText}>关闭</Text>
-            </Pressable>
+            <View style={styles.actions}>
+              <Button compact onPress={() => setOpen(false)} textColor={theme.textDim}>
+                取消
+              </Button>
+              <Button mode="contained" compact onPress={confirm}>
+                确定
+              </Button>
+            </View>
           </View>
         </View>
       </Modal>
-    </>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.md,
-    minWidth: 120,
-  },
-  label: { fontSize: 15, fontWeight: '600', color: theme.text },
-  value: { fontSize: 18, fontWeight: '700', color: theme.primary, fontVariant: ['tabular-nums'] },
+  wrap: { flex: 1 },
+  input: { backgroundColor: theme.card },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
@@ -103,8 +127,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   sheetTitle: {
-    fontSize: 15,
-    fontWeight: '700',
     textAlign: 'center',
     marginBottom: spacing.md,
     color: theme.text,
@@ -114,14 +136,12 @@ const styles = StyleSheet.create({
     height: 180,
   },
   pickerCol: { flex: 1, alignItems: 'center' },
-  unit: { fontSize: 13, color: theme.textDim, marginBottom: spacing.xs },
-  doneBtn: {
+  picker: { width: '100%' },
+  unit: { color: theme.textDim, marginBottom: spacing.xs },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
     marginTop: spacing.md,
-    minHeight: 44,
-    borderRadius: radius.md,
-    backgroundColor: theme.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  doneText: { color: theme.primary, fontWeight: '700', fontSize: 15 },
 })

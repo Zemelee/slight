@@ -1,16 +1,9 @@
 import React, { useMemo, useState } from 'react'
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import dayjs from 'dayjs'
 import { useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import Feather from '@expo/vector-icons/Feather'
-import { theme, spacing, radius, MAX_SNOOZE, DAY_LABELS } from '@/lib/theme'
+import { Appbar, Button } from 'react-native-paper'
+import { theme, spacing, MAX_SNOOZE, DAY_LABELS } from '@/lib/theme'
 import { Card, GhostButton, SectionTitle } from '@/components/ui/Card'
 import { Chip } from '@/components/ui/Chip'
 import { ProgressRing } from '@/components/ui/ProgressRing'
@@ -64,22 +57,20 @@ export default function TodayScreen(): React.JSX.Element {
     state.settings.dailyLimit > 0 ? remainingCount / state.settings.dailyLimit : 0
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {/* 顶部：日期 + 设置入口 */}
-        <View style={styles.headerRow}>
-          <Text style={styles.headerDate}>
-            {today.format('M月D日')} · 周{DAY_LABELS[today.day()]}
-          </Text>
-          <Pressable
-            onPress={() => router.push('/settings')}
-            accessibilityRole="button"
-            hitSlop={12}
-          >
-            <Feather name="settings" size={22} color={theme.textDim} />
-          </Pressable>
-        </View>
+    <View style={styles.root}>
+      <Appbar.Header mode="small" style={styles.appbar}>
+        <Appbar.Content
+          title={`${today.format('M月D日')} · 周${DAY_LABELS[today.day()]}`}
+          titleStyle={styles.appbarTitle}
+        />
+        <Appbar.Action
+          icon="cog-outline"
+          color={theme.textDim}
+          onPress={() => router.push('/settings')}
+        />
+      </Appbar.Header>
 
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* 下一个提醒：主信息 */}
         <View style={styles.heroRow}>
           <View style={styles.heroTopRow}>
@@ -126,9 +117,7 @@ export default function TodayScreen(): React.JSX.Element {
                   {p.copy}
                 </Text>
               </View>
-              <Text style={styles.timelineTime}>
-                {dayjs(p.at).format('HH:mm')}
-              </Text>
+              <Text style={styles.timelineTime}>{dayjs(p.at).format('HH:mm')}</Text>
             </View>
           ))}
           {horizon.length === 0 && (
@@ -139,16 +128,21 @@ export default function TodayScreen(): React.JSX.Element {
         {/* 我的提醒 */}
         <View style={styles.rowBetween}>
           <SectionTitle>我的提醒</SectionTitle>
-          <Pressable onPress={() => router.push('/reminders')} accessibilityRole="button">
-            <Text style={styles.link}>查看全部</Text>
-          </Pressable>
+          <Button compact mode="text" onPress={() => router.push('/reminders')}>
+            查看全部
+          </Button>
         </View>
-        <Pressable onPress={() => openNew()}>
-          <Card style={styles.addCard}>
-            <Feather name="plus" size={16} color={theme.primary} />
-            <Text style={styles.addText}>新建提醒</Text>
-          </Card>
-        </Pressable>
+        <Button
+          mode="outlined"
+          icon="plus"
+          textColor={theme.primary}
+          onPress={openNew}
+          style={styles.addButton}
+          contentStyle={styles.addButtonContent}
+          labelStyle={styles.addButtonLabel}
+        >
+          新建提醒
+        </Button>
         {state.reminders.slice(0, 3).map((r) => (
           <ReminderRow key={r.id} reminder={r} onPress={() => openEdit(r)} />
         ))}
@@ -189,22 +183,24 @@ export default function TodayScreen(): React.JSX.Element {
         <View style={{ height: spacing.xl }} />
       </ScrollView>
 
-      <ReminderEditor
-        visible={editorOpen}
-        initial={editing}
-        isLast={state.reminders.length === 1}
-        onClose={() => {
-          setEditorOpen(false)
-          setEditing(null)
-          forceTick((x) => x + 1)
-        }}
-        onSave={(r) => {
-          if (editing) ctx.updateReminder(r)
-          else ctx.addReminder(r)
-        }}
-        onDelete={(id) => ctx.removeReminder(id)}
-      />
-    </SafeAreaView>
+      {editorOpen && (
+        <ReminderEditor
+          visible
+          initial={editing}
+          isLast={state.reminders.length === 1}
+          onClose={() => {
+            setEditorOpen(false)
+            setEditing(null)
+            forceTick((x) => x + 1)
+          }}
+          onSave={(r) => {
+            if (editing) ctx.updateReminder(r)
+            else ctx.addReminder(r)
+          }}
+          onDelete={(id) => ctx.removeReminder(id)}
+        />
+      )}
+    </View>
   )
 
   function openNew() {
@@ -237,7 +233,10 @@ export default function TodayScreen(): React.JSX.Element {
   }
 }
 
-function ReminderRow({ reminder, onPress,}: {
+function ReminderRow({
+  reminder,
+  onPress,
+}: {
   reminder: Reminder
   onPress: () => void
 }): React.JSX.Element {
@@ -264,14 +263,9 @@ function triggerText(t: Trigger['type']): string {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
+  appbar: { backgroundColor: theme.bg },
+  appbarTitle: { fontSize: 13, fontWeight: '600', color: theme.textDim, letterSpacing: 0.3 },
   content: { padding: spacing.lg, gap: spacing.md },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
-  },
-  headerDate: { fontSize: 13, fontWeight: '600', color: theme.textDim, letterSpacing: 0.3 },
   heroRow: { gap: spacing.sm },
   heroTopRow: {
     flexDirection: 'row',
@@ -292,9 +286,13 @@ const styles = StyleSheet.create({
   nextCopy: { fontSize: 15, color: theme.textDim, lineHeight: 22 },
   hint: { fontSize: 12, color: theme.textFaint },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  link: { color: theme.primary, fontWeight: '700', fontSize: 13 },
-  addCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, justifyContent: 'center' },
-  addText: { color: theme.primary, fontWeight: '700', fontSize: 15 },
+  addButton: {
+    borderColor: theme.border,
+    borderRadius: 20,
+    backgroundColor: theme.card,
+  },
+  addButtonContent: { height: 46 },
+  addButtonLabel: { fontSize: 15, fontWeight: '700' },
   reminderCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   reminderIcon: { fontSize: 22 },
   reminderName: { fontSize: 16, fontWeight: '600', color: theme.text },
@@ -312,7 +310,7 @@ const styles = StyleSheet.create({
   emptyHint: { fontSize: 13, color: theme.textFaint },
   adaptBar: {
     backgroundColor: theme.accentTrailed,
-    borderRadius: radius.md,
+    borderRadius: 20,
     padding: spacing.md,
     gap: spacing.sm,
   },

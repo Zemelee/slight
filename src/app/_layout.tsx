@@ -1,9 +1,22 @@
 import React from 'react'
 import { SplashScreen, Stack } from 'expo-router'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
+import { ActivityIndicator, PaperProvider } from 'react-native-paper'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { theme } from '@/lib/theme'
+import { paperTheme } from '@/lib/paperTheme'
 import { SlightProvider, useReminders } from '@/state/RemindersProvider'
+
+const paperSettings = {
+  icon: ({ name, color, size }: { name: string; color?: string; size?: number }) => (
+    <MaterialCommunityIcons
+      name={name as keyof typeof MaterialCommunityIcons.glyphMap}
+      color={color}
+      size={size}
+    />
+  ),
+}
 
 const screenOptions = {
   headerShown: false,
@@ -17,7 +30,7 @@ function AppShell(): React.JSX.Element {
   if (!ready) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={theme.primary} />
+        <ActivityIndicator animating color={theme.primary} />
       </View>
     )
   }
@@ -59,9 +72,11 @@ const styles = StyleSheet.create({
 
 export default function RootLayout(): React.JSX.Element {
   return (
-    <SlightProvider>
-      <AppShell />
-      <StatusBar style="auto" />
-    </SlightProvider>
+    <PaperProvider theme={paperTheme} settings={paperSettings}>
+      <SlightProvider>
+        <AppShell />
+        <StatusBar style="dark" />
+      </SlightProvider>
+    </PaperProvider>
   )
 }

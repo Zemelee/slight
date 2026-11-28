@@ -1,12 +1,11 @@
 import React, { useMemo } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import Feather from '@expo/vector-icons/Feather'
+import { Appbar, Button, Icon, List } from 'react-native-paper'
 import Constants from 'expo-constants'
 import dayjs from 'dayjs'
 import { theme, spacing, radius } from '@/lib/theme'
-import { Card, GhostButton, SectionTitle } from '@/components/ui/Card'
+import { Card, SectionTitle } from '@/components/ui/Card'
 import { useReminders } from '@/state/RemindersProvider'
 
 export default function ProfileScreen(): React.JSX.Element {
@@ -24,10 +23,10 @@ export default function ProfileScreen(): React.JSX.Element {
     return { okToday, activeDays, enabled }
   }, [state.logs, state.reminders])
 
-  const permUnavailable = permission.status === 'unavailable'
+  const unavailable = permission.status === 'unavailable'
   const permText = permission.checking
     ? '检查中…'
-    : permUnavailable
+    : unavailable
       ? '当前平台不支持通知'
       : permission.granted
         ? '已允许'
@@ -38,7 +37,11 @@ export default function ProfileScreen(): React.JSX.Element {
   const version = Constants.expoConfig?.version ?? '1.0.0'
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <View style={styles.root}>
+      <Appbar.Header mode="small" style={styles.appbar}>
+        <Appbar.Content title="个人主页" titleStyle={styles.appbarTitle} />
+      </Appbar.Header>
+
       <ScrollView contentContainerStyle={styles.content}>
         {/* 身份 */}
         <View style={styles.identity}>
@@ -64,17 +67,23 @@ export default function ProfileScreen(): React.JSX.Element {
         {/* 入口 */}
         <SectionTitle>提醒与设置</SectionTitle>
         <Card style={styles.listCard}>
-          <LinkRow
-            icon="bell"
+          <List.Item
             title="我的提醒"
-            detail={`${state.reminders.length} 条 · ${stats.enabled} 条启用`}
+            description={`${state.reminders.length} 条 · ${stats.enabled} 条启用`}
+            titleStyle={styles.rowTitle}
+            descriptionStyle={styles.rowDetail}
+            left={(props) => <List.Icon {...props} icon="bell-outline" color={theme.primary} />}
+            right={(props) => <List.Icon {...props} icon="chevron-right" />}
             onPress={() => router.push('/reminders')}
           />
           <View style={styles.rowDivider} />
-          <LinkRow
-            icon="sliders"
+          <List.Item
             title="提醒设置"
-            detail={`每日 ${settings.dailyLimit} 次 · 间隔 ${settings.minGap} 分钟`}
+            description={`每日 ${settings.dailyLimit} 次 · 间隔 ${settings.minGap} 分钟`}
+            titleStyle={styles.rowTitle}
+            descriptionStyle={styles.rowDetail}
+            left={(props) => <List.Icon {...props} icon="tune-variant" color={theme.primary} />}
+            right={(props) => <List.Icon {...props} icon="chevron-right" />}
             onPress={() => router.push('/settings')}
           />
         </Card>
@@ -82,13 +91,21 @@ export default function ProfileScreen(): React.JSX.Element {
         {/* 通知权限 */}
         <SectionTitle>通知</SectionTitle>
         <Card style={styles.permCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>通知权限</Text>
-            <Text style={styles.rowDetail}>{permText}</Text>
-          </View>
-          {!permission.granted && !permUnavailable && (
-            <GhostButton small label="去授权" tone="primary" onPress={() => void askPermission()} />
-          )}
+          <List.Item
+            title="通知权限"
+            description={permText}
+            titleStyle={styles.rowTitle}
+            descriptionStyle={styles.rowDetail}
+            left={(props) => <List.Icon {...props} icon="bell-ring-outline" color={theme.primary} />}
+            right={() =>
+              !permission.granted && !unavailable ? (
+                <Button compact mode="contained-tonal" onPress={() => void askPermission()}>
+                  去授权
+                </Button>
+              ) : null
+            }
+            style={styles.permItem}
+          />
         </Card>
 
         {/* 关于 */}
@@ -96,7 +113,10 @@ export default function ProfileScreen(): React.JSX.Element {
         <Card>
           <View style={styles.aboutRow}>
             <Text style={styles.rowTitle}>版本</Text>
-            <Text style={styles.aboutValue}>v{version}</Text>
+            <View style={styles.versionRow}>
+              <Icon source="leaf" size={14} color={theme.primary} />
+              <Text style={styles.aboutValue}>v{version}</Text>
+            </View>
           </View>
           <Text style={styles.aboutText}>
             提醒与记录只保存在这台设备上，不上传任何数据。
@@ -105,7 +125,7 @@ export default function ProfileScreen(): React.JSX.Element {
 
         <View style={{ height: spacing.xl }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   )
 }
 
@@ -118,37 +138,10 @@ function Stat({ value, label }: { value: string; label: string }): React.JSX.Ele
   )
 }
 
-function LinkRow({
-  icon,
-  title,
-  detail,
-  onPress,
-}: {
-  icon: React.ComponentProps<typeof Feather>['name']
-  title: string
-  detail: string
-  onPress: () => void
-}): React.JSX.Element {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}
-    >
-      <View style={styles.linkIcon}>
-        <Feather name={icon} size={16} color={theme.primary} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        <Text style={styles.rowDetail}>{detail}</Text>
-      </View>
-      <Feather name="chevron-right" size={18} color={theme.textFaint} />
-    </Pressable>
-  )
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
+  appbar: { backgroundColor: theme.bg },
+  appbarTitle: { fontSize: 17, fontWeight: '700', color: theme.text },
   content: { padding: spacing.lg, gap: spacing.md },
   identity: {
     flexDirection: 'row',
@@ -177,34 +170,18 @@ const styles = StyleSheet.create({
   },
   statLabel: { fontSize: 12, color: theme.textDim },
   statDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: theme.border },
-  listCard: { paddingVertical: spacing.xs },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  linkIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    backgroundColor: theme.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  listCard: { paddingVertical: spacing.xs, paddingHorizontal: 0 },
   rowTitle: { fontSize: 15, fontWeight: '600', color: theme.text },
-  rowDetail: { marginTop: 2, fontSize: 12, color: theme.textDim },
+  rowDetail: { fontSize: 12, color: theme.textDim },
   rowDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: theme.border,
-    marginLeft: 32 + spacing.md,
+    marginLeft: 56,
   },
-  permCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
+  permCard: { paddingVertical: spacing.xs, paddingHorizontal: 0 },
+  permItem: { paddingHorizontal: spacing.sm },
   aboutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  versionRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   aboutValue: { fontSize: 13, color: theme.textDim, fontVariant: ['tabular-nums'] },
   aboutText: { marginTop: spacing.sm, fontSize: 12, color: theme.textFaint, lineHeight: 18 },
 })
