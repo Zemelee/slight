@@ -34,7 +34,7 @@ export type DayLabel = '日' | '一' | '二' | '三' | '四' | '五' | '六'
 export const DAY_LABELS: DayLabel[] = ['日', '一', '二', '三', '四', '五', '六']
 
 /** 每次最多排进系统的通知条数（iOS 上限 64，留足余量） */
-export const MAX_SCHEDULED = 3
+export const MAX_SCHEDULED = 40
 
 /** 「今天不用」连续次数达到该值时给出降频建议 */
 export const ADAPT_STREAK_THRESHOLD = 3

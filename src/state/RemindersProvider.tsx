@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { Platform } from 'react-native'
+import { AppState as RNAppState, Platform } from 'react-native'
 import dayjs from 'dayjs'
 import * as Notifications from 'expo-notifications'
 import type { AppState, LogEntry, Reminder, Settings } from '@/lib/types'
@@ -131,6 +131,17 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
     })
     return () => sub.remove()
   }, [handleResponse])
+
+  // 回前台时重排：已弹掉的通知腾出名额，把排程窗口向后滚动
+  useEffect(() => {
+    if (Platform.OS === 'web') return
+    const sub = RNAppState.addEventListener('change', (status) => {
+      if (status === 'active' && hydratedRef.current) {
+        void rescheduleAll(stateRef.current, 'foreground')
+      }
+    })
+    return () => sub.remove()
+  }, [])
 
   // ---------- 启动：读档 + 配置通知 ----------
   useEffect(() => {

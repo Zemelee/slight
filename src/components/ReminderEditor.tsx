@@ -8,7 +8,7 @@ import { Chip } from './ui/Chip'
 import { TimePickerField } from './ui/TimePickerField'
 import { EmojiPicker } from './ui/EmojiPicker'
 
-const INTERVAL_OPTIONS = [15, 30, 45, 60, 90, 120]
+const INTERVAL_OPTIONS = [1, 15, 30, 45, 60, 90, 120]
 const WEEKDAY_SHORTCUTS: { label: string; days: number[] }[] = [
   { label: '每天', days: [0, 1, 2, 3, 4, 5, 6] },
   { label: '工作日', days: [1, 2, 3, 4, 5] },

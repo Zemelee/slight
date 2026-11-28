@@ -7,7 +7,7 @@ export const EMOJI_PRESETS = [
 
 export const DEFAULT_SETTINGS: Settings = {
   dailyLimit: 8,
-  minGap: 20,
+  minGap: 1,
   quietEnabled: true,
   quietStart: '22:00',
   quietEnd: '08:00',
