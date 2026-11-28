@@ -19,6 +19,7 @@ function blankCopy(i: number): { id: string; text: string } {
   return { id: `c${Date.now()}-${i}`, text: '' }
 }
 
+/** 新建 / 编辑提醒的表单：字段都是受控 state，保存时通过 onSave 交还父组件。 */
 export function ReminderEditor({
   visible,
   initial,
@@ -28,16 +29,14 @@ export function ReminderEditor({
   isLast,
 }: {
   visible: boolean
-  /** null = 新建 */
   initial: Reminder | null
   onClose: () => void
   onSave: (r: Reminder) => void
   onDelete?: (id: string) => void
   isLast: boolean
 }): React.JSX.Element {
-  const [editingId] = useState(() =>
-    initial?.id ?? `r-${Math.random().toString(36).slice(2, 10)}`,
-  )
+  // useState 只在首次挂载时读初始值，所以父组件要“打开时才渲染”本组件，否则会停留在旧数据
+  const [editingId] = useState(() => initial?.id ?? `r-${Math.random().toString(36).slice(2, 10)}`)
   const [icon, setIcon] = useState(initial?.icon ?? EMOJI_PRESETS[0])
   const [name, setName] = useState(initial?.name ?? '')
   const [copies, setCopies] = useState<{ id: string; text: string }[]>(
@@ -60,6 +59,7 @@ export function ReminderEditor({
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? 2)
 
   function toggleDay(d: number) {
+    // 别原地 push/splice，生成新数组 React 才会重新渲染
     setDays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort()))
   }
 
@@ -68,13 +68,14 @@ export function ReminderEditor({
     setCopies((prev) => [...prev, blankCopy(prev.length)])
   }
   function removeCopy(id: string) {
-    if (copies.length <= 3) return
+    if (copies.length <= 1) return
     setCopies((prev) => prev.filter((c) => c.id !== id))
   }
   function updateCopy(id: string, text: string) {
     setCopies((prev) => prev.map((c) => (c.id === id ? { ...c, text } : c)))
   }
 
+  // 能由 state 算出来的值不必再存一份，每次渲染重新计算即可
   const trimmed = copies.map((c) => c.text.trim()).filter(Boolean)
   const canSave = name.trim().length > 0 && trimmed.length >= 1
 
@@ -115,8 +116,8 @@ export function ReminderEditor({
           />
         </Appbar.Header>
 
+        {/* keyboardShouldPersistTaps：键盘弹出时第一次点击就能命中按钮 */}
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {/* 图标 */}
           <Text style={styles.label}>图标</Text>
           <EmojiPicker value={icon} onChange={setIcon} />
 
@@ -133,7 +134,6 @@ export function ReminderEditor({
             textColor={theme.text}
           />
 
-          {/* 文案 */}
           <View style={styles.rowBetween}>
             <Text style={styles.label}>文案（至少 1 条，最多 5 条）</Text>
             <Button
@@ -146,6 +146,7 @@ export function ReminderEditor({
               添加
             </Button>
           </View>
+          {/* key 用稳定的 id，不要用下标：删中间项时下标会变，输入框内容会串行 */}
           {copies.map((c, idx) => (
             <View key={c.id} style={styles.copyRow}>
               <Text style={styles.copyIndex}>{idx + 1}</Text>
@@ -164,18 +165,14 @@ export function ReminderEditor({
               <IconButton
                 icon="close-circle-outline"
                 size={20}
-                iconColor={copies.length <= 3 ? theme.textFaint : theme.danger}
-                disabled={copies.length <= 3}
+                iconColor={copies.length <= 1 ? theme.textFaint : theme.danger}
+                disabled={copies.length <= 1}
                 onPress={() => removeCopy(c.id)}
                 accessibilityLabel="删除这条文案"
               />
             </View>
           ))}
-          {copies.length < 3 ? (
-            <Text style={styles.hint}>再补 {3 - copies.length} 条即可保存</Text>
-          ) : null}
 
-          {/* 触发方式 */}
           <Text style={styles.label}>什么时候提醒</Text>
           <SegmentedButtons
             value={triggerKind}
@@ -224,7 +221,6 @@ export function ReminderEditor({
             </View>
           )}
 
-          {/* 生效日 */}
           <Text style={styles.label}>生效日</Text>
           <View style={styles.chipWrap}>
             {[0, 1, 2, 3, 4, 5, 6].map((d) => (
@@ -247,7 +243,6 @@ export function ReminderEditor({
             ))}
           </View>
 
-          {/* 生效时段 */}
           <Text style={styles.label}>有效窗口</Text>
           <View style={styles.timeRow}>
             <TimePickerField label="开始" value={start} onChange={setStart} />
@@ -255,7 +250,6 @@ export function ReminderEditor({
           </View>
           <Text style={styles.hint}>窗口之外不会提醒；窗口结束后仍未完成的顺延到下一轮。</Text>
 
-          {/* 优先级 */}
           <Text style={styles.label}>冲突时权重</Text>
           <View style={styles.chipWrap}>
             <Chip label="高" active={priority === 1} tone="danger" onPress={() => setPriority(1)} />
@@ -288,6 +282,7 @@ export function ReminderEditor({
   )
 }
 
+/** 两个星期数组是否相同（顺序无关） */
 function sameSet(a: number[], b: number[]): boolean {
   if (a.length !== b.length) return false
   const s = new Set(a)

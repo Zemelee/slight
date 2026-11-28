@@ -12,7 +12,7 @@ import { TimePickerField } from '@/components/ui/TimePickerField'
 import { useReminders } from '@/state/RemindersProvider'
 
 const LIMIT_OPTIONS = [2, 3, 4, 5, 8, 10, 12]
-const GAP_OPTIONS = [5, 10, 15, 20, 30, 45]
+const GAP_OPTIONS = [1, 5, 10, 15, 20, 30, 45]
 
 type ConfirmKind = 'logs' | 'defaults'
 

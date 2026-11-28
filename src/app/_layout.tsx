@@ -23,7 +23,10 @@ const screenOptions = {
   contentStyle: { backgroundColor: theme.bg },
 } as const
 
-/** 读档完成前显示 loading；hydrate 后按 onboarded 决定挂载哪套 Stack */
+/**
+ * 读档完成前显示 loading；之后用 Stack.Protected 做路由守门：
+ * 未引导只能进 onboarding，已引导进主界面，守卫翻转时自动跳到对应入口。
+ */
 function AppShell(): React.JSX.Element {
   const { state, ready } = useReminders()
 
@@ -40,23 +43,17 @@ function AppShell(): React.JSX.Element {
 
   // 注意：Stack 的直接子节点只能是 Screen / Stack.Protected，
   // 用 Fragment 包一层会被 expo-router 视为非法子节点并丢弃（零声明 -> 崩溃）。
-  // 所以这里挂两套平级 Stack，key 强制重挂载：引导完成后导航状态重置到主界面，
-  // onboarding 也不再可返回；未引导时主界面三屏根本不在导航树里。
-  if (!state.onboarded) {
-    return (
-      <Stack key="onboarding" screenOptions={screenOptions}>
-        <Stack.Screen name="onboarding" />
-        <Stack.Screen name="debug" />
-      </Stack>
-    )
-  }
-
   return (
-    <Stack key="main" screenOptions={screenOptions}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="reminders" />
-      <Stack.Screen name="settings" />
-      <Stack.Screen name="debug" />
+    <Stack screenOptions={screenOptions}>
+      <Stack.Protected guard={!state.onboarded} redirectTo="/">
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      <Stack.Protected guard={state.onboarded} redirectTo="/onboarding">
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="reminders" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="debug" />
+      </Stack.Protected>
     </Stack>
   )
 }

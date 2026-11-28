@@ -19,7 +19,7 @@ const ROUTES: { path: string; label: string }[] = [
   { path: '/', label: '/' },
   { path: '/reminders', label: '/reminders' },
   { path: '/settings', label: '/settings' },
-  { path: '/onboarding', label: '/onboarding' },
+  { path: '/onboarding', label: '预览引导' },
   { path: '/debug', label: '/debug' },
 ]
 
@@ -91,6 +91,15 @@ export default function DebugScreen(): React.JSX.Element {
     }
   }
 
+  /** 引导页受 Stack.Protected 守卫：已引导时先重置标记，守卫会自动切过去 */
+  function goTo(target: string) {
+    if (target === '/onboarding' || target === '/onboarding/') {
+      ctx.setOnboarded(false)
+      return
+    }
+    router.navigate(target as Href)
+  }
+
   const navButtons = (
     <View style={styles.chipWrap}>
       {ROUTES.map((r) => (
@@ -99,11 +108,7 @@ export default function DebugScreen(): React.JSX.Element {
           small
           label={r.label}
           tone="neutral"
-          onPress={() =>
-            void run(`nav-${r.path}`, () => {
-              router.navigate(r.path as Href)
-            })
-          }
+          onPress={() => void run(`nav-${r.path}`, () => goTo(r.path))}
         />
       ))}
     </View>
@@ -143,13 +148,13 @@ export default function DebugScreen(): React.JSX.Element {
                 void run('nav-custom', () => {
                   const target = path.trim()
                   if (!target) return
-                  router.navigate(target as Href)
+                  goTo(target)
                 })
               }
             />
           </View>
           <Text style={styles.hint}>
-            未在当前 Stack 注册的路径会被重定向到初始页。想稳定测试首启，先把 onboarded 清掉并重启 Expo Go。
+            已引导状态下访问 /onboarding 会先重置引导标记再进入；其它未注册路径会回到初始页。
           </Text>
         </Card>
 
@@ -192,7 +197,7 @@ export default function DebugScreen(): React.JSX.Element {
             <Text style={styles.itemTitle}>重置为首启</Text>
             <GhostButton
               small
-              label="移除 onboarded"
+              label="重置并进入引导"
               tone="accent"
               onPress={() =>
                 void run('clear-onboard', async () => {
@@ -203,7 +208,7 @@ export default function DebugScreen(): React.JSX.Element {
             />
           </View>
           <Text style={styles.hint}>
-            移除后需杀掉 App 重进，_layout 才会按「只注册 onboarding」重新挂载。
+            点一下会立即回到引导页（无需重启）；在引导页完成后会自动回到首页。
           </Text>
         </Card>
 

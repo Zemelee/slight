@@ -33,7 +33,7 @@ export interface SlightContextValue {
   logOk: (info: { reminderId: string; icon: string; name: string; copy: string }) => void
   logSnooze: (info: { reminderId: string; icon: string; name: string; copy: string }) => void
   logDismiss: (info: { reminderId: string; icon: string; name: string; copy: string }) => void
-  completeOnboarding: () => void
+  completeOnboarding: (requestPermission?: boolean) => void
   /** 调试用：直接切换 onboarded（不写盘，由持久化 effect 统一落盘） */
   setOnboarded: (value: boolean) => void
   /** 调试用：用外部快照整体替换 reminders/settings/logs */
@@ -244,9 +244,9 @@ export function SlightProvider({ children }: { children: React.ReactNode }): Rea
     logOk: (info) => dispatch({ type: 'logOk', payload: info }),
     logSnooze: (info) => dispatch({ type: 'logSnooze', payload: info }),
     logDismiss: (info) => dispatch({ type: 'logDismiss', payload: info }),
-    completeOnboarding: () => {
+    completeOnboarding: (requestPermission = true) => {
       dispatch({ type: 'setOnboarded', payload: true })
-      void askPermission()
+      if (requestPermission) void askPermission()
     },
     setOnboarded: (value) => {
       dispatch({ type: 'setOnboarded', payload: value })
